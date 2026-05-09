@@ -1,0 +1,12 @@
+# ---------------------------------------------
+# synthesis using synth_pango.cc 
+read_verilog -icells  h264i_yosys_input.v
+hierarchy  -top h264i
+flatten
+design -save before_map
+
+mapper
+check -mapped
+write_verilog  -noattr -noexpr  demo_after_syn.v
+
+

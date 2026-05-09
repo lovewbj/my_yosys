@@ -37,12 +37,6 @@
 #  include <dlfcn.h>
 #endif
 
-#ifdef YOSYS_ENABLE_PYTHON
-#  include <Python.h>
-#  include <pybind11/pybind11.h>
-namespace py = pybind11;
-#endif
-
 #if defined(_WIN32)
 #  include <windows.h>
 #  include <io.h>
@@ -69,9 +63,14 @@ namespace py = pybind11;
 #  include <sys/sysctl.h>
 #endif
 
-#ifdef YOSYS_ENABLE_PYTHON
-extern "C" PyObject* PyInit_libyosys();
-extern "C" PyObject* PyInit_pyosys();
+#ifdef WITH_PYTHON
+#if PY_MAJOR_VERSION >= 3
+#   define INIT_MODULE PyInit_libyosys
+    extern "C" PyObject* INIT_MODULE();
+#else
+#   define INIT_MODULE initlibyosys
+	extern "C" void INIT_MODULE();
+#endif
 #include <signal.h>
 #endif
 
@@ -178,7 +177,7 @@ int run_command(const std::string &command, std::function<void(const std::string
 
 	int ret = pclose(f);
 	if (ret < 0)
-		return -2;
+		return -1;
 #ifdef _WIN32
 	return ret;
 #else
@@ -188,46 +187,19 @@ int run_command(const std::string &command, std::function<void(const std::string
 #endif
 
 bool already_setup = false;
-bool already_shutdown = false;
-
-#ifdef YOSYS_ENABLE_PYTHON
-// Include pyosys as a package for some compatibility with wheels.
-//
-// This should not affect using wheels as the dylib has to actually be called
-// pyosys.so for this function to be interacted with at all.
-PYBIND11_MODULE(pyosys, m) {
-	m.add_object("__path__", py::list());
-}
-
-// Catch uses of 'import libyosys' which can import libyosys.so, causing a ton
-// of symbol collisions and overall weird behavior.
-//
-// This should not affect using wheels as the dylib has to actually be called
-// libyosys_dummy.so for this function to be interacted with at all.
-PYBIND11_MODULE(libyosys_dummy, _) {
-	throw py::import_error("Change your import from 'import libyosys' to 'from pyosys import libyosys'.");
-}
-#endif
 
 void yosys_setup()
 {
 	if(already_setup)
 		return;
 	already_setup = true;
-	already_shutdown = false;
 
-	IdString::ensure_prepopulated();
-
-#ifdef YOSYS_ENABLE_PYTHON
-	// Starting Python 3.12, calling PyImport_AppendInittab on an already
+#ifdef WITH_PYTHON
+	// With Python 3.12, calling PyImport_AppendInittab on an already
 	// initialized platform fails (such as when libyosys is imported
 	// from a Python interpreter)
 	if (!Py_IsInitialized()) {
-		PyImport_AppendInittab((char*)"pyosys.libyosys", PyInit_libyosys);
-		// compatibility with wheels
-		PyImport_AppendInittab((char*)"pyosys", PyInit_pyosys);
-		// prevent catastrophes
-		PyImport_AppendInittab((char*)"libyosys", PyInit_libyosys_dummy);
+		PyImport_AppendInittab((char*)"libyosys", INIT_MODULE);
 		Py_Initialize();
 		PyRun_SimpleString("import sys");
 		signal(SIGINT, SIG_DFL);
@@ -236,6 +208,10 @@ void yosys_setup()
 
 	init_share_dirname();
 	init_abc_executable_name();
+
+#define X(_id) RTLIL::ID::_id = "\\" # _id;
+#include "kernel/constids.inc"
+#undef X
 
 	Pass::init_register();
 	yosys_design = new RTLIL::Design;
@@ -248,11 +224,12 @@ bool yosys_already_setup()
 	return already_setup;
 }
 
+bool already_shutdown = false;
+
 void yosys_shutdown()
 {
 	if(already_shutdown)
 		return;
-	already_setup = false;
 	already_shutdown = true;
 	log_pop();
 
@@ -284,13 +261,13 @@ void yosys_shutdown()
 		dlclose(it.second);
 
 	loaded_plugins.clear();
-#ifdef YOSYS_ENABLE_PYTHON
+#ifdef WITH_PYTHON
 	loaded_python_plugins.clear();
 #endif
 	loaded_plugin_aliases.clear();
 #endif
 
-#ifdef YOSYS_ENABLE_PYTHON
+#ifdef WITH_PYTHON
 	Py_Finalize();
 #endif
 }
@@ -309,7 +286,7 @@ RTLIL::IdString new_id(std::string file, int line, std::string func)
 	if (pos != std::string::npos)
 		func = func.substr(pos+1);
 
-	return stringf("$auto$%s:%d:%s$%d", file, line, func, autoidx++);
+	return stringf("$auto$%s:%d:%s$%d", file.c_str(), line, func.c_str(), autoidx++);
 }
 
 RTLIL::IdString new_id_suffix(std::string file, int line, std::string func, std::string suffix)
@@ -326,7 +303,7 @@ RTLIL::IdString new_id_suffix(std::string file, int line, std::string func, std:
 	if (pos != std::string::npos)
 		func = func.substr(pos+1);
 
-	return stringf("$auto$%s:%d:%s$%s$%d", file, line, func, suffix, autoidx++);
+	return stringf("$auto$%s:%d:%s$%s$%d", file.c_str(), line, func.c_str(), suffix.c_str(), autoidx++);
 }
 
 RTLIL::Design *yosys_get_design()
@@ -342,7 +319,7 @@ const char *create_prompt(RTLIL::Design *design, int recursion_counter)
 		str += stringf("(%d) ", recursion_counter);
 	str += "yosys";
 	if (!design->selected_active_module.empty())
-		str += stringf(" [%s]", RTLIL::unescape_id(design->selected_active_module));
+		str += stringf(" [%s]", RTLIL::unescape_id(design->selected_active_module).c_str());
 	if (!design->full_selection()) {
 		if (design->selected_active_module.empty())
 			str += "*";
@@ -566,7 +543,7 @@ void init_share_dirname()
 #else
 void init_share_dirname()
 {
-#  ifdef YOSYS_ENABLE_PYTHON
+#  ifdef WITH_PYTHON
 	PyObject *sys_obj = PyImport_ImportModule("sys");
 
 	if (PyObject_HasAttrString(sys_obj, "_pyosys_share_dirname")) {
@@ -626,7 +603,7 @@ void init_abc_executable_name()
 		yosys_abc_executable = proc_self_dirname() + "..\\" + proc_program_prefix() + "yosys-abc";
 #  endif
 
-#  ifdef YOSYS_ENABLE_PYTHON
+#  ifdef WITH_PYTHON
 	PyObject *sys_obj = PyImport_ImportModule("sys");
 
 	if (PyObject_HasAttrString(sys_obj, "_pyosys_abc")) {
@@ -734,7 +711,7 @@ bool run_frontend(std::string filename, std::string command, RTLIL::Design *desi
 	  } else if (filename == "-") {
 	    command = "script";
 	  } else {
-	    log_error("Can't guess frontend for input file `%s' (missing -f option)!\n", filename);
+	    log_error("Can't guess frontend for input file `%s' (missing -f option)!\n", filename.c_str());
 	  }
 	}
 
@@ -755,7 +732,7 @@ bool run_frontend(std::string filename, std::string command, RTLIL::Design *desi
 			from_to_active = run_from.empty();
 		}
 
-		log("\n-- Executing script file `%s' --\n", filename);
+		log("\n-- Executing script file `%s' --\n", filename.c_str());
 
 		FILE *f = stdin;
 
@@ -765,7 +742,7 @@ bool run_frontend(std::string filename, std::string command, RTLIL::Design *desi
 		}
 
 		if (f == NULL)
-			log_error("Can't open script file `%s' for reading: %s\n", filename, strerror(errno));
+			log_error("Can't open script file `%s' for reading: %s\n", filename.c_str(), strerror(errno));
 
 		FILE *backup_script_file = Frontend::current_script_file;
 		Frontend::current_script_file = f;
@@ -814,9 +791,9 @@ bool run_frontend(std::string filename, std::string command, RTLIL::Design *desi
 	}
 
 	if (filename == "-") {
-		log("\n-- Parsing stdin using frontend `%s' --\n", command);
+		log("\n-- Parsing stdin using frontend `%s' --\n", command.c_str());
 	} else {
-		log("\n-- Parsing `%s' using frontend `%s' --\n", filename, command);
+		log("\n-- Parsing `%s' using frontend `%s' --\n", filename.c_str(), command.c_str());
 	}
 
 	if (command[0] == ' ') {
@@ -835,7 +812,7 @@ void run_pass(std::string command, RTLIL::Design *design)
 	if (design == nullptr)
 		design = yosys_design;
 
-	log("\n-- Running command `%s' --\n", command);
+	log("\n-- Running command `%s' --\n", command.c_str());
 
 	Pass::call(design, command);
 }
@@ -867,16 +844,16 @@ void run_backend(std::string filename, std::string command, RTLIL::Design *desig
 		else if (filename.empty())
 			return;
 		else
-			log_error("Can't guess backend for output file `%s' (missing -b option)!\n", filename);
+			log_error("Can't guess backend for output file `%s' (missing -b option)!\n", filename.c_str());
 	}
 
 	if (filename.empty())
 		filename = "-";
 
 	if (filename == "-") {
-		log("\n-- Writing to stdout using backend `%s' --\n", command);
+		log("\n-- Writing to stdout using backend `%s' --\n", command.c_str());
 	} else {
-		log("\n-- Writing to `%s' using backend `%s' --\n", filename, command);
+		log("\n-- Writing to `%s' using backend `%s' --\n", filename.c_str(), command.c_str());
 	}
 
 	Backend::backend_call(design, NULL, filename, command);

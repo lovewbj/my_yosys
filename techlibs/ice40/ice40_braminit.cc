@@ -46,12 +46,12 @@ static void run_ice40_braminit(Module *module)
 			continue;
 
 		/* Open file */
-		log("Processing %s : %s\n", RTLIL::id2cstr(cell->name), init_file);
+		log("Processing %s : %s\n", RTLIL::id2cstr(cell->name), init_file.c_str());
 
 		std::ifstream f;
 		f.open(init_file.c_str());
 		if (f.fail()) {
-			log("Can not open file `%s`.\n", init_file);
+			log("Can not open file `%s`.\n", init_file.c_str());
 			continue;
 		}
 

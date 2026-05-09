@@ -73,7 +73,7 @@ struct CleanZeroWidthPass : public Pass {
 							cell->unsetPort(it.first);
 						}
 					}
-				} else if (cell->is_builtin_ff()) {
+				} else if (RTLIL::builtin_ff_cell_types().count(cell->type)) {
 					// Coarse FF cells: remove if WIDTH == 0 (no outputs).
 					// This will also trigger on fine cells, so use the Q port
 					// width instead of actual WIDTH parameter.
@@ -158,11 +158,11 @@ struct CleanZeroWidthPass : public Pass {
 							continue;
 						if (GetSize(memwr.address) == 0)
 							memwr.address = State::S0;
-						RTLIL::Const::Builder new_mask_bits(swizzle.size());
+						Const priority_mask;
 						for (auto x : swizzle) {
-							new_mask_bits.push_back(memwr.priority_mask[x]);
+							priority_mask.bits().push_back(memwr.priority_mask[x]);
 						}
-						memwr.priority_mask = new_mask_bits.build();
+						memwr.priority_mask = priority_mask;
 						swizzle.push_back(i);
 						new_memwr_actions.push_back(memwr);
 					}

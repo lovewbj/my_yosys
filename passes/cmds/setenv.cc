@@ -17,18 +17,15 @@
  *
  */
 
-#include "kernel/yosys.h"
-#include "kernel/log_help.h"
+#include "kernel/register.h"
+#include "kernel/rtlil.h"
+#include "kernel/log.h"
+#include <stdlib.h>
 
 USING_YOSYS_NAMESPACE
 PRIVATE_NAMESPACE_BEGIN
 struct SetenvPass : public Pass {
 	SetenvPass() : Pass("setenv", "set an environment variable") { }
-	bool formatted_help() override {
-		auto *help = PrettyHelp::get_current();
-		help->set_group("passes/status");
-		return false;
-	}
 	void help() override
 	{
 		//   |---v---|---v---|---v---|---v---|---v---|---v---|---v---|---v---|---v---|---v---|
@@ -52,7 +49,7 @@ struct SetenvPass : public Pass {
 		_putenv_s(name.c_str(), value.c_str());
 #else
 		if (setenv(name.c_str(), value.c_str(), 1))
-			log_cmd_error("Invalid name \"%s\".\n", name);
+			log_cmd_error("Invalid name \"%s\".\n", name.c_str());
 #endif
 		
 	}

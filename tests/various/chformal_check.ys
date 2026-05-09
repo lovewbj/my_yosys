@@ -36,12 +36,6 @@ select -assert-count 1 t:$assert
 
 design -load prep
 
-chformal -assert2cover
-
-select -assert-count 1 t:$check r:FLAVOR=cover %i
-
-design -load prep
-
 chformal -assert2assume
 async2sync
 chformal -lower
@@ -72,8 +66,3 @@ design -copy-from gate -as gate top
 miter -equiv -flatten -make_assert gold gate miter
 
 sat -verify -prove-asserts -tempinduct miter
-
-design -load prep
-
-logger -expect error "Cannot use both" 1
-chformal -assert2assume -assert2cover

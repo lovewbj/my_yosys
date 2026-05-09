@@ -103,11 +103,11 @@ gzip_istream::ibuf::~ibuf() {
 // Never returns nullptr or failed state istream*
 std::istream* uncompressed(const std::string filename, std::ios_base::openmode mode) {
 	if (!check_file_exists(filename))
-		log_cmd_error("File `%s' not found or is a directory\n", filename);
+		log_cmd_error("File `%s' not found or is a directory\n", filename.c_str());
 	std::ifstream* f = new std::ifstream();
 	f->open(filename, mode);
 	if (f->fail())
-		log_cmd_error("Can't open input file `%s' for reading: %s\n", filename, strerror(errno));
+		log_cmd_error("Can't open input file `%s' for reading: %s\n", filename.c_str(), strerror(errno));
 	// Check for gzip magic
 	unsigned char magic[3];
 	int n = 0;
@@ -121,17 +121,16 @@ std::istream* uncompressed(const std::string filename, std::ios_base::openmode m
 	}
 	if (n == 3 && magic[0] == 0x1f && magic[1] == 0x8b) {
 #ifdef YOSYS_ENABLE_ZLIB
-		log("Found gzip magic in file `%s', decompressing using zlib.\n", filename);
+		log("Found gzip magic in file `%s', decompressing using zlib.\n", filename.c_str());
 		if (magic[2] != 8)
 			log_cmd_error("gzip file `%s' uses unsupported compression type %02x\n",
 				filename.c_str(), unsigned(magic[2]));
 		gzip_istream* s = new gzip_istream();
 		delete f;
-		bool ok = s->open(filename.c_str());
-		log_assert(ok && "Failed to open gzipped file.\n");
+		log_assert(s->open(filename.c_str()));
 		return s;
 #else
-		log_cmd_error("File `%s' is a gzip file, but Yosys is compiled without zlib.\n", filename);
+		log_cmd_error("File `%s' is a gzip file, but Yosys is compiled without zlib.\n", filename.c_str());
 #endif // YOSYS_ENABLE_ZLIB
 	} else {
 		f->clear();

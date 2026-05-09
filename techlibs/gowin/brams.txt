@@ -19,10 +19,8 @@ ram block $__GOWIN_SP_ {
 		portoption "WRITE_MODE" 1 {
 			rdwr new;
 		}
-		ifndef gw5a {
-			portoption "WRITE_MODE" 2 {
-				rdwr old;
-			}
+		portoption "WRITE_MODE" 2 {
+			rdwr old;
 		}
 	}
 }
@@ -48,10 +46,8 @@ ram block $__GOWIN_DP_ {
 		portoption "WRITE_MODE" 1 {
 			rdwr new;
 		}
-		ifndef gw5a {
-			portoption "WRITE_MODE" 2 {
-				rdwr old;
-			}
+		portoption "WRITE_MODE" 2 {
+			rdwr old;
 		}
 	}
 }

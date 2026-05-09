@@ -133,7 +133,7 @@ struct ExtractReducePass : public Pass
 				else
 					continue;
 
-				log("Working on cell %s...\n", cell->name);
+				log("Working on cell %s...\n", cell->name.c_str());
 
 				// If looking for a single chain, follow linearly to the sink
 				pool<Cell*> sinks;
@@ -220,7 +220,7 @@ struct ExtractReducePass : public Pass
 				//We have our list, go act on it
 				for(auto head_cell : sinks)
 				{
-					log("  Head cell is %s\n", head_cell->name);
+					log("  Head cell is %s\n", head_cell->name.c_str());
 
 					//Avoid duplication if we already were covered
 					if(consumed_cells.count(head_cell))

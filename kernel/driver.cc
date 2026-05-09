@@ -20,7 +20,6 @@
 #include "kernel/yosys.h"
 #include "kernel/hashlib.h"
 #include "libs/sha1/sha1.h"
-#define CXXOPTS_VECTOR_DELIMITER '\0'
 #include "libs/cxxopts/include/cxxopts.hpp"
 #include <iostream>
 
@@ -35,12 +34,6 @@
 
 #ifdef YOSYS_ENABLE_TCL
 #  include <tcl.h>
-#endif
-
-#ifdef YOSYS_ENABLE_PYTHON
-#  include <Python.h>
-#  include <pybind11/pybind11.h>
-namespace py = pybind11;
 #endif
 
 #include <stdio.h>
@@ -97,10 +90,9 @@ int main(int argc, char **argv)
 	log_error_stderr = true;
 	yosys_banner();
 	yosys_setup();
-#ifdef YOSYS_ENABLE_PYTHON
-	py::object sys = py::module_::import("sys");
-	sys.attr("path").attr("append")(proc_self_dirname());
-	sys.attr("path").attr("append")(proc_share_dirname());
+#ifdef WITH_PYTHON
+	PyRun_SimpleString(("sys.path.append(\""+proc_self_dirname()+"\")").c_str());
+	PyRun_SimpleString(("sys.path.append(\""+proc_share_dirname()+"plugins\")").c_str());
 #endif
 
 	if (argc == 2)
@@ -233,10 +225,10 @@ int main(int argc, char **argv)
 			cxxopts::value<std::string>(),"<tcl_scriptfile>")
 		("C,tcl-interactive", "enters TCL interactive shell mode")
 #endif // YOSYS_ENABLE_TCL
-#ifdef YOSYS_ENABLE_PYTHON
+#ifdef WITH_PYTHON
 		("y,py-scriptfile", "execute the Python <script>",
 			cxxopts::value<std::string>(), "<script>")
-#endif // YOSYS_ENABLE_PYTHON
+#endif // WITH_PYTHON
 		("p,commands", "execute <commands> (to chain commands, separate them with semicolon + whitespace: 'cmd1; cmd2')",
 			cxxopts::value<std::vector<std::string>>(), "<commands>")
 		("r,top", "elaborate the specified HDL <top> module",
@@ -522,10 +514,9 @@ int main(int argc, char **argv)
 #endif
 
 	yosys_setup();
-#ifdef YOSYS_ENABLE_PYTHON
-	py::object sys = py::module_::import("sys");
-	sys.attr("path").attr("append")(proc_self_dirname());
-	sys.attr("path").attr("append")(proc_share_dirname());
+#ifdef WITH_PYTHON
+	PyRun_SimpleString(("sys.path.append(\""+proc_self_dirname()+"\")").c_str());
+	PyRun_SimpleString(("sys.path.append(\""+proc_share_dirname()+"plugins\")").c_str());
 #endif
 	log_error_atexit = yosys_atexit;
 
@@ -574,23 +565,26 @@ int main(int argc, char **argv)
 			log_error("Can't execute TCL script: this version of yosys is not built with TCL support enabled.\n");
 #endif
 		} else if (scriptfile_python) {
-#ifdef YOSYS_ENABLE_PYTHON
-			py::list new_argv;
+#ifdef WITH_PYTHON
+			PyObject *sys = PyImport_ImportModule("sys");
 			int py_argc = special_args.size() + 1;
-			new_argv.append(scriptfile);
+			PyObject *new_argv = PyList_New(py_argc);
+			PyList_SetItem(new_argv, 0, PyUnicode_FromString(scriptfile.c_str()));
 			for (int i = 1; i < py_argc; ++i)
-				new_argv.append(special_args[i - 1]);
+				PyList_SetItem(new_argv, i, PyUnicode_FromString(special_args[i - 1].c_str()));
 
-			py::setattr(sys, "argv", new_argv);
+			PyObject *old_argv = PyObject_GetAttrString(sys, "argv");
+			PyObject_SetAttrString(sys, "argv", new_argv);
+			Py_DECREF(old_argv);
 
-			py::object Path = py::module_::import("pathlib").attr("Path");
-			py::object scriptfile_python_path = Path(scriptfile).attr("parent");
-
-			sys.attr("path").attr("insert")(0, py::str(scriptfile_python_path));
+			PyObject *py_path = PyUnicode_FromString(scriptfile.c_str());
+			PyObject_SetAttrString(sys, "_yosys_script_path", py_path);
+			Py_DECREF(py_path);
+			PyRun_SimpleString("import os, sys; sys.path.insert(0, os.path.dirname(os.path.abspath(sys._yosys_script_path)))");
 
 			FILE *scriptfp = fopen(scriptfile.c_str(), "r");
 			if (scriptfp == nullptr) {
-				log_error("Failed to open file '%s' for reading.\n", scriptfile);
+				log_error("Failed to open file '%s' for reading.\n", scriptfile.c_str());
 			}
 			if (PyRun_SimpleFile(scriptfp, scriptfile.c_str()) != 0) {
 				log_flush();
@@ -669,7 +663,7 @@ int main(int argc, char **argv)
 			log("Warnings: %d experimental features used (not excluded with -x).\n", GetSize(log_experimentals));
 
 #ifdef _WIN32
-		log("End of script. Logfile hash: %s\n", hash);
+		log("End of script. Logfile hash: %s\n", hash.c_str());
 #else
 		std::string meminfo;
 		std::string stats_divider = ", ";
@@ -695,7 +689,7 @@ int main(int argc, char **argv)
 		meminfo = stringf(", MEM: %.2f MB peak",
 				ru_buffer.ru_maxrss / (1024.0 * 1024.0));
 #endif
-		log("End of script. Logfile hash: %s%sCPU: user %.2fs system %.2fs%s\n", hash,
+		log("End of script. Logfile hash: %s%sCPU: user %.2fs system %.2fs%s\n", hash.c_str(),
 				stats_divider.c_str(), ru_buffer.ru_utime.tv_sec + 1e-6 * ru_buffer.ru_utime.tv_usec,
 				ru_buffer.ru_stime.tv_sec + 1e-6 * ru_buffer.ru_stime.tv_usec, meminfo.c_str());
 #endif
@@ -773,9 +767,9 @@ int main(int argc, char **argv)
 		f = fopen(filename.c_str(), "a+");
 
 		if (f == NULL)
-			log_error("Can't create coverage file `%s'.\n", filename);
+			log_error("Can't create coverage file `%s'.\n", filename.c_str());
 
-		log("<writing coverage file \"%s\">\n", filename);
+		log("<writing coverage file \"%s\">\n", filename.c_str());
 
 		for (auto &it : get_coverage_data())
 			fprintf(f, "%-60s %10d %s\n", it.second.first.c_str(), it.second.second, it.first.c_str());

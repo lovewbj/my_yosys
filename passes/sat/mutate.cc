@@ -18,7 +18,6 @@
  */
 
 #include "kernel/yosys.h"
-#include "kernel/log_help.h"
 #include "kernel/sigtools.h"
 
 USING_YOSYS_NAMESPACE
@@ -539,7 +538,7 @@ void mutate_list(Design *design, const mutate_opts_t &opts, const string &filena
 		std::ofstream sout;
 		sout.open(srcsfile, std::ios::out | std::ios::trunc);
 		if (!sout.is_open())
-			log_error("Could not open file \"%s\" with write access.\n", srcsfile);
+			log_error("Could not open file \"%s\" with write access.\n", srcsfile.c_str());
 		sources.sort();
 		for (auto &s : sources)
 			sout << s << std::endl;
@@ -550,7 +549,7 @@ void mutate_list(Design *design, const mutate_opts_t &opts, const string &filena
 	if (!filename.empty()) {
 		fout.open(filename, std::ios::out | std::ios::trunc);
 		if (!fout.is_open())
-			log_error("Could not open file \"%s\" with write access.\n", filename);
+			log_error("Could not open file \"%s\" with write access.\n", filename.c_str());
 	}
 
 	int ctrl_value = opts.ctrl_value;
@@ -561,7 +560,7 @@ void mutate_list(Design *design, const mutate_opts_t &opts, const string &filena
 			str += stringf(" -ctrl %s %d %d", log_id(opts.ctrl_name), opts.ctrl_width, ctrl_value++);
 		str += " -mode none";
 		if (filename.empty())
-			log("%s\n", str);
+			log("%s\n", str.c_str());
 		else
 			fout << str << std::endl;
 	}
@@ -570,7 +569,7 @@ void mutate_list(Design *design, const mutate_opts_t &opts, const string &filena
 		string str = "mutate";
 		if (!opts.ctrl_name.empty())
 			str += stringf(" -ctrl %s %d %d", log_id(opts.ctrl_name), opts.ctrl_width, ctrl_value++);
-		str += stringf(" -mode %s", entry.mode);
+		str += stringf(" -mode %s", entry.mode.c_str());
 		if (!entry.module.empty())
 			str += stringf(" -module %s", log_id(entry.module));
 		if (!entry.cell.empty())
@@ -586,9 +585,9 @@ void mutate_list(Design *design, const mutate_opts_t &opts, const string &filena
 		if (entry.wirebit >= 0)
 			str += stringf(" -wirebit %d", entry.wirebit);
 		for (auto &s : entry.src)
-			str += stringf(" -src %s", s);
+			str += stringf(" -src %s", s.c_str());
 		if (filename.empty())
-			log("%s\n", str);
+			log("%s\n", str.c_str());
 		else
 			fout << str << std::endl;
 	}
@@ -729,11 +728,6 @@ void mutate_cnot(Design *design, const mutate_opts_t &opts, bool one)
 
 struct MutatePass : public Pass {
 	MutatePass() : Pass("mutate", "generate or apply design mutations") { }
-	bool formatted_help() override {
-		auto *help = PrettyHelp::get_current();
-		help->set_group("formal");
-		return false;
-	}
 	void help() override
 	{
 		//   |---v---|---v---|---v---|---v---|---v---|---v---|---v---|---v---|---v---|---v---|
@@ -989,7 +983,7 @@ struct MutatePass : public Pass {
 			return;
 		}
 
-		log_cmd_error("Invalid mode: %s\n", opts.mode);
+		log_cmd_error("Invalid mode: %s\n", opts.mode.c_str());
 	}
 } MutatePass;
 

@@ -47,11 +47,6 @@ struct SynthPass : public ScriptPass {
 		log("        flatten the design before synthesis. this will pass '-auto-top' to\n");
 		log("        'hierarchy' if no top module is specified.\n");
 		log("\n");
-		log("    -hieropt\n");
-		log("        enable hierarchical optimization. this option is useful when `-flatten'\n");
-		log("        is not used, or when selected modules are marked with 'keep_hierarchy'\n.");
-		log("        to prevent their dissolution.\n");
-		log("\n");
 		log("    -encfile <file>\n");
 		log("        passed to 'fsm_recode' via 'fsm'\n");
 		log("\n");
@@ -98,17 +93,13 @@ struct SynthPass : public ScriptPass {
 		log("        mapping library in the `techmap` step. this option can be\n");
 		log("        repeated.\n");
 		log("\n");
-		log("    -relativeshare\n");
-		log("        use paths relative to share directory for source locations\n");
-		log("        where possible (experimental).\n");
-		log("\n");
 		log("The following commands are executed by this synthesis command:\n");
 		help_script();
 		log("\n");
 	}
 
 	string top_module, fsm_opts, memory_opts, abc;
-	bool autotop, flatten, noalumacc, nofsm, noabc, noshare, flowmap, booth, hieropt, relative_share;
+	bool autotop, flatten, noalumacc, nofsm, noabc, noshare, flowmap, booth;
 	int lut;
 	std::vector<std::string> techmap_maps;
 
@@ -127,8 +118,6 @@ struct SynthPass : public ScriptPass {
 		noshare = false;
 		flowmap = false;
 		booth = false;
-		hieropt = false;
-		relative_share = false;
 		abc = "abc";
 		techmap_maps.clear();
 	}
@@ -212,15 +201,6 @@ struct SynthPass : public ScriptPass {
 				techmap_maps.push_back(args[++argidx]);
 				continue;
 			}
-			if (args[argidx] == "-hieropt") {
-				hieropt = true;
-				continue;
-			}
-			if (args[argidx] == "-relativeshare") {
-				relative_share = true;
-				log_experimental("synth -relativeshare");
-				continue;
-			}
 			break;
 		}
 		extra_args(args, argidx, design);
@@ -243,16 +223,6 @@ struct SynthPass : public ScriptPass {
 
 	void script() override
 	{
-		std::string hieropt_flag;
-		if (help_mode)
-			hieropt_flag = " [-hier]";
-		else
-			hieropt_flag = hieropt ? " -hier" : "";
-
-		std::string techmap_cmd = "techmap";
-		if (relative_share)
-			techmap_cmd += " -relativeshare";
-
 		if (check_label("begin")) {
 			if (help_mode) {
 				run("hierarchy -check [-top <top> | -auto-top]");
@@ -263,7 +233,7 @@ struct SynthPass : public ScriptPass {
 					else
 						run("hierarchy -check");
 				} else
-					run(stringf("hierarchy -check -top %s", top_module));
+					run(stringf("hierarchy -check -top %s", top_module.c_str()));
 			}
 		}
 
@@ -277,51 +247,51 @@ struct SynthPass : public ScriptPass {
 			run("opt -nodffe -nosdff");
 			if (!nofsm || help_mode)
 				run("fsm" + fsm_opts, "      (unless -nofsm)");
-			run("opt" + hieropt_flag);
+			run("opt");
 			run("wreduce");
 			run("peepopt");
 			run("opt_clean");
 			if (help_mode)
-				run(techmap_cmd + " -map +/cmp2lut.v -map +/cmp2lcu.v", " (if -lut)");
+				run("techmap -map +/cmp2lut.v -map +/cmp2lcu.v", " (if -lut)");
 			else if (lut)
-				run(stringf("%s -map +/cmp2lut.v -map +/cmp2lcu.v -D LUT_WIDTH=%d", techmap_cmd, lut));
+				run(stringf("techmap -map +/cmp2lut.v -map +/cmp2lcu.v -D LUT_WIDTH=%d", lut));
 			if (booth || help_mode)
 				run("booth", "    (if -booth)");
 			if (!noalumacc)
 				run("alumacc", "  (unless -noalumacc)");
 			if (!noshare)
 				run("share", "    (unless -noshare)");
-			run("opt" + hieropt_flag);
+			run("opt");
 			run("memory -nomap" + memory_opts);
 			run("opt_clean");
 		}
 
 		if (check_label("fine")) {
-			run("opt -fast -full" + hieropt_flag);
+			run("opt -fast -full");
 			run("memory_map");
 			run("opt -full");
 			if (help_mode) {
-				run(techmap_cmd, "                  (unless -extra-map)");	
-				run(techmap_cmd + " -map +/techmap.v -map <inject>", "  (if -extra-map)");
+				run("techmap", "                  (unless -extra-map)");	
+				run("techmap -map +/techmap.v -map <inject>", "  (if -extra-map)");
 			} else {
 				std::string techmap_opts;
 				if (!techmap_maps.empty())
 					techmap_opts += " -map +/techmap.v";
 				for (auto fn : techmap_maps)
-					techmap_opts += stringf(" -map %s", fn);
-				run(techmap_cmd + techmap_opts);
+					techmap_opts += stringf(" -map %s", fn.c_str());
+				run("techmap" + techmap_opts);
 			}
 			if (help_mode) {
-				run(techmap_cmd + " -map +/gate2lut.v", "(if -noabc and -lut)");
+				run("techmap -map +/gate2lut.v", "(if -noabc and -lut)");
 				run("clean; opt_lut", "           (if -noabc and -lut)");
 				run("flowmap -maxlut K", "        (if -flowmap and -lut)");
 			} else if (noabc && lut) {
-				run(stringf("%s -map +/gate2lut.v -D LUT_WIDTH=%d", techmap_cmd, lut));
+				run(stringf("techmap -map +/gate2lut.v -D LUT_WIDTH=%d", lut));
 				run("clean; opt_lut");
 			} else if (flowmap) {
 				run(stringf("flowmap -maxlut %d", lut));
 			}
-			run("opt -fast" + hieropt_flag);
+			run("opt -fast");
 
 			if ((!noabc && !flowmap) || help_mode) {
 #ifdef YOSYS_ENABLE_ABC
@@ -330,7 +300,7 @@ struct SynthPass : public ScriptPass {
 					run(abc + " -fast -lut k", "(unless -noabc, if -lut)");
 				} else {
 					if (lut)
-						run(stringf("%s -fast -lut %d", abc, lut));
+						run(stringf("%s -fast -lut %d", abc.c_str(), lut));
 					else
 						run(abc + " -fast");
 				}

@@ -74,7 +74,7 @@ struct DffunmapPass : public Pass {
 
 			for (auto cell : mod->selected_cells())
 			{
-				if (!cell->is_builtin_ff())
+				if (!RTLIL::builtin_ff_cell_types().count(cell->type))
 					continue;
 
 				FfData ff(&initvals, cell);

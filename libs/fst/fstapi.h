@@ -36,7 +36,7 @@ extern "C"
 #include <ctype.h>
 #include <inttypes.h>
 #if defined(_MSC_VER)
-#include "libs/zlib/zlib.h"
+//#include "libs/zlib/zlib.h"
 #include "fst_win_unistd.h"
 #else
 #include <zlib.h>

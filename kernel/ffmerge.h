@@ -58,7 +58,7 @@ YOSYS_NAMESPACE_BEGIN
 
 struct FfMergeHelper
 {
-	const SigMapView *sigmap;
+	const SigMap *sigmap;
 	RTLIL::Module *module;
 	FfInitVals *initvals;
 

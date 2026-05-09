@@ -1,0 +1,14 @@
+# ---------------------------------------------
+# synthesis using synth_pango.cc 
+read_verilog -icells  design_207.v
+hierarchy  -top design_207
+flatten
+design -save before_map
+
+# using mapper to run MapperMain function
+# could replaced by synth_pango script pass
+mapper
+check -mapped
+write_verilog  -noattr -noexpr demo_after_syn.v
+
+

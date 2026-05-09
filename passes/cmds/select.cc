@@ -20,7 +20,8 @@
 #include "kernel/yosys.h"
 #include "kernel/celltypes.h"
 #include "kernel/sigtools.h"
-#include "kernel/log_help.h"
+#include <string.h>
+#include <errno.h>
 
 USING_YOSYS_NAMESPACE
 PRIVATE_NAMESPACE_BEGIN
@@ -592,7 +593,7 @@ static void select_op_expand(RTLIL::Design *design, const std::string &arg, char
 
 	while (pos < int(arg.size())) {
 		if (arg[pos] != ':' || pos+1 == int(arg.size()))
-			log_cmd_error("Syntax error in expand operator '%s'.\n", arg);
+			log_cmd_error("Syntax error in expand operator '%s'.\n", arg.c_str());
 		pos++;
 		if (arg[pos] == '+' || arg[pos] == '-') {
 			expand_rule_t rule;
@@ -617,7 +618,7 @@ static void select_op_expand(RTLIL::Design *design, const std::string &arg, char
 						for (auto i2 : i1.second)
 							limits.insert(i2);
 					} else
-						log_cmd_error("Selection %s is not defined!\n", RTLIL::unescape_id(str));
+						log_cmd_error("Selection %s is not defined!\n", RTLIL::unescape_id(str).c_str());
 				} else
 					limits.insert(RTLIL::escape_id(str));
 			}
@@ -632,20 +633,20 @@ static void select_op_expand(RTLIL::Design *design, const std::string &arg, char
 		if (rule.cell_types.size() > 0) {
 			log("    cell types:");
 			for (auto &it : rule.cell_types)
-				log(" %s", it);
+				log(" %s", it.c_str());
 			log("\n");
 		}
 		if (rule.port_names.size() > 0) {
 			log("    port names:");
 			for (auto &it : rule.port_names)
-				log(" %s", it);
+				log(" %s", it.c_str());
 			log("\n");
 		}
 	}
 	if (limits.size() > 0) {
 		log("  limits:");
 		for (auto &it : limits)
-			log(" %s", it);
+			log(" %s", it.c_str());
 		log("\n");
 	}
 #endif
@@ -658,7 +659,7 @@ static void select_op_expand(RTLIL::Design *design, const std::string &arg, char
 	}
 
 	if (rem_objects == 0)
-		log_warning("reached configured limit at `%s'.\n", arg);
+		log_warning("reached configured limit at `%s'.\n", arg.c_str());
 }
 
 static void select_filter_active_mod(RTLIL::Design *design, RTLIL::Selection &sel)
@@ -804,7 +805,7 @@ static void select_stmt(RTLIL::Design *design, std::string arg, bool disable_emp
 				log_cmd_error("Must have at least one element on the stack for operator %%coe.\n");
 			select_op_expand(design, arg, 'o', true);
 		} else
-			log_cmd_error("Unknown selection operator '%s'.\n", arg);
+			log_cmd_error("Unknown selection operator '%s'.\n", arg.c_str());
 		if (work_stack.size() >= 1)
 			select_filter_active_mod(design, work_stack.back());
 		return;
@@ -815,7 +816,7 @@ static void select_stmt(RTLIL::Design *design, std::string arg, bool disable_emp
 		if (design->selection_vars.count(set_name) > 0)
 			work_stack.push_back(design->selection_vars[set_name]);
 		else
-			log_cmd_error("Selection @%s is not defined!\n", RTLIL::unescape_id(set_name));
+			log_cmd_error("Selection @%s is not defined!\n", RTLIL::unescape_id(set_name).c_str());
 		select_filter_active_mod(design, work_stack.back());
 		return;
 	}
@@ -934,7 +935,7 @@ static void select_stmt(RTLIL::Design *design, std::string arg, bool disable_emp
 			if (arg_memb.compare(2, 1, "@") == 0) {
 				std::string set_name = RTLIL::escape_id(arg_memb.substr(3));
 				if (!design->selection_vars.count(set_name))
-					log_cmd_error("Selection @%s is not defined!\n", RTLIL::unescape_id(set_name));
+					log_cmd_error("Selection @%s is not defined!\n", RTLIL::unescape_id(set_name).c_str());
 
 				auto &muster = design->selection_vars[set_name];
 				for (auto cell : mod->cells())
@@ -1002,14 +1003,14 @@ static void select_stmt(RTLIL::Design *design, std::string arg, bool disable_emp
 		if (it.second == false && !disable_empty_warning) {
 			std::string selection_str = select_blackboxes ? "=" : "";
 			selection_str += it.first;
-			log_warning("Selection \"%s\" did not match any module.\n", selection_str);
+			log_warning("Selection \"%s\" did not match any module.\n", selection_str.c_str());
 		}
 	}
 	for (auto &it : arg_memb_found) {
 		if (it.second == false && !disable_empty_warning) {
 			std::string selection_str = select_blackboxes ? "=" : "";
 			selection_str += it.first;
-			log_warning("Selection \"%s\" did not match any object.\n", selection_str);
+			log_warning("Selection \"%s\" did not match any object.\n", selection_str.c_str());
 		}
 	}
 }
@@ -1084,11 +1085,6 @@ PRIVATE_NAMESPACE_BEGIN
 
 struct SelectPass : public Pass {
 	SelectPass() : Pass("select", "modify and view the list of selected objects") { }
-	bool formatted_help() override {
-		auto *help = PrettyHelp::get_current();
-		help->set_group("passes/status");
-		return false;
-	}
 	void help() override
 	{
 		//   |---v---|---v---|---v---|---v---|---v---|---v---|---v---|---v---|---v---|---v---|
@@ -1428,7 +1424,7 @@ struct SelectPass : public Pass {
 				continue;
 			}
 			if (arg.size() > 0 && arg[0] == '-')
-				log_cmd_error("Unknown option %s.\n", arg);
+				log_cmd_error("Unknown option %s.\n", arg.c_str());
 			bool disable_empty_warning = count_mode || assert_none || assert_any || (assert_modcount != -1) ||
 											(assert_count != -1) || (assert_max != -1) || (assert_min != -1);
 			select_stmt(design, arg, disable_empty_warning);
@@ -1443,7 +1439,7 @@ struct SelectPass : public Pass {
 			std::ifstream f(read_file);
 			yosys_input_files.insert(read_file);
 			if (f.fail())
-				log_error("Can't open '%s' for reading: %s\n", read_file, strerror(errno));
+				log_error("Can't open '%s' for reading: %s\n", read_file.c_str(), strerror(errno));
 
 			auto sel = RTLIL::Selection::EmptySelection(design);
 			string line;
@@ -1451,7 +1447,7 @@ struct SelectPass : public Pass {
 			while (std::getline(f, line)) {
 				size_t slash_pos = line.find('/');
 				if (slash_pos == string::npos) {
-					log_warning("Ignoring line without slash in 'select -read': %s\n", line);
+					log_warning("Ignoring line without slash in 'select -read': %s\n", line.c_str());
 					continue;
 				}
 				IdString mod_name = RTLIL::escape_id(line.substr(0, slash_pos));
@@ -1518,7 +1514,7 @@ struct SelectPass : public Pass {
 				f = fopen(write_file.c_str(), "w");
 				yosys_output_files.insert(write_file);
 				if (f == nullptr)
-					log_error("Can't open '%s' for writing: %s\n", write_file, strerror(errno));
+					log_error("Can't open '%s' for writing: %s\n", write_file.c_str(), strerror(errno));
 			}
 			if (work_stack.size() > 0)
 				design->push_selection(work_stack.back());
@@ -1573,7 +1569,7 @@ struct SelectPass : public Pass {
 				RTLIL::Selection *sel = &work_stack.back();
 				sel->optimize(design);
 				std::string desc = describe_selection_for_assert(design, sel, true);
-				log_error("Assertion failed: selection is not empty:%s\n%s", sel_str, desc);
+				log_error("Assertion failed: selection is not empty:%s\n%s", sel_str.c_str(), desc.c_str());
 			}
 			return;
 		}
@@ -1588,7 +1584,7 @@ struct SelectPass : public Pass {
 				RTLIL::Selection *sel = &work_stack.back();
 				sel->optimize(design);
 				std::string desc = describe_selection_for_assert(design, sel, true);
-				log_error("Assertion failed: selection is empty:%s\n%s", sel_str, desc);
+				log_error("Assertion failed: selection is empty:%s\n%s", sel_str.c_str(), desc.c_str());
 			}
 			return;
 		}
@@ -1645,7 +1641,7 @@ struct SelectPass : public Pass {
 		if (!unset_name.empty())
 		{
 			if (!design->selection_vars.erase(unset_name))
-				log_error("Selection '%s' does not exist!\n", unset_name);
+				log_error("Selection '%s' does not exist!\n", unset_name.c_str());
 			return;
 		}
 
@@ -1668,11 +1664,6 @@ struct SelectPass : public Pass {
 
 struct CdPass : public Pass {
 	CdPass() : Pass("cd", "a shortcut for 'select -module <name>'") { }
-	bool formatted_help() override {
-		auto *help = PrettyHelp::get_current();
-		help->set_group("passes/status");
-		return false;
-	}
 	void help() override
 	{
 		//   |---v---|---v---|---v---|---v---|---v---|---v---|---v---|---v---|---v---|---v---|
@@ -1762,7 +1753,7 @@ struct CdPass : public Pass {
 			return;
 		}
 
-		log_cmd_error("No such module `%s' found!\n", RTLIL::unescape_id(modname));
+		log_cmd_error("No such module `%s' found!\n", RTLIL::unescape_id(modname).c_str());
 	}
 } CdPass;
 
@@ -1785,11 +1776,6 @@ static void log_matches(const char *title, Module *module, const T &list)
 
 struct LsPass : public Pass {
 	LsPass() : Pass("ls", "list modules or objects in modules") { }
-	bool formatted_help() override {
-		auto *help = PrettyHelp::get_current();
-		help->set_group("passes/status");
-		return false;
-	}
 	void help() override
 	{
 		//   |---v---|---v---|---v---|---v---|---v---|---v---|---v---|---v---|---v---|---v---|

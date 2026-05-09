@@ -20,7 +20,6 @@ passes/opt/opt_lut.cc          @whitequark
 passes/techmap/abc9*.cc        @eddiehung @Ravenslofty
 backends/aiger/xaiger.cc       @eddiehung
 docs/                          @KrystalDelusion
-docs/source/using_yosys/synthesis/abc.rst @KrystalDelusion @Ravenslofty
 .github/workflows/*.yml        @mmicko
 
 ## External Contributors
@@ -30,16 +29,15 @@ docs/source/using_yosys/synthesis/abc.rst @KrystalDelusion @Ravenslofty
 # These still override previous lines, so be careful not to
 # accidentally disable any of the above rules.
 
-frontends/verilog/             @widlarizer
-frontends/ast/                 @widlarizer
+frontends/verilog/             @zachjs
+frontends/ast/                 @zachjs
 
 techlibs/intel_alm/            @Ravenslofty
 techlibs/gowin/                @pepijndevos
 techlibs/gatemate/             @pu-cc
 
 # pyosys
-pyosys/*                       @donn
-setup.py                       @donn
+misc/*.py                      @btut
 
 backends/firrtl                @ucbjrl @azidar
 

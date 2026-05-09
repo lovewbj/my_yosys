@@ -1,0 +1,4 @@
+cost : 2407719
+max_level : 5
+num_of_luts : 132839
+num_of_pins : 747232

@@ -81,11 +81,11 @@ static std::pair<std::optional<ClockGateCell>, std::optional<ClockGateCell>>
 		} else if (icg_kind == "latch_negedge" || starts_with("latch_negedge_")) {
 			clk_pol = false;
 		} else {
-			log("Ignoring ICG primitive %s of kind '%s'\n", cell_name, icg_kind);
+			log("Ignoring ICG primitive %s of kind '%s'\n", cell_name.c_str(), icg_kind.c_str());
 			continue;
 		}
 
-		log_debug("maybe valid icg: %s\n", cell_name);
+		log_debug("maybe valid icg: %s\n", cell_name.c_str());
 		ClockGateCell icg_interface;
 		icg_interface.name = RTLIL::escape_id(cell_name);
 
@@ -162,9 +162,9 @@ static std::pair<std::optional<ClockGateCell>, std::optional<ClockGateCell>>
 			winning = cost < goal;
 
 			if (winning)
-				log_debug("%s beats %s\n", icg_interface.name, icg_to_beat->name);
+				log_debug("%s beats %s\n", icg_interface.name.c_str(), icg_to_beat->name.c_str());
 		} else {
-			log_debug("%s is the first of its polarity\n", icg_interface.name);
+			log_debug("%s is the first of its polarity\n", icg_interface.name.c_str());
 			winning = true;
 		}
 		if (winning) {
@@ -176,11 +176,11 @@ static std::pair<std::optional<ClockGateCell>, std::optional<ClockGateCell>>
 	std::optional<ClockGateCell> pos;
 	std::optional<ClockGateCell> neg;
 	if (best_pos) {
-		log("Selected rising edge ICG %s from Liberty file\n", best_pos->name);
+		log("Selected rising edge ICG %s from Liberty file\n", best_pos->name.c_str());
 		pos.emplace(*best_pos);
 	}
 	if (best_neg) {
-		log("Selected falling edge ICG %s from Liberty file\n", best_neg->name);
+		log("Selected falling edge ICG %s from Liberty file\n", best_neg->name.c_str());
 		neg.emplace(*best_neg);
 	}
 	return std::make_pair(pos, neg);
@@ -290,7 +290,9 @@ struct ClockgatePass : public Pass {
 				continue;
 			}
 			if (args[argidx] == "-liberty" && argidx+1 < args.size()) {
-				append_globbed(liberty_files, args[++argidx]);
+				std::string liberty_file = args[++argidx];
+				rewrite_filename(liberty_file);
+				liberty_files.push_back(liberty_file);
 				continue;
 			}
 			if (args[argidx] == "-dont_use" && argidx+1 < args.size()) {
@@ -331,7 +333,7 @@ struct ClockgatePass : public Pass {
 		int gated_flop_count = 0;
 		for (auto module : design->selected_unboxed_whole_modules()) {
 			for (auto cell : module->cells()) {
-				if (!cell->is_builtin_ff())
+				if (!RTLIL::builtin_ff_cell_types().count(cell->type))
 					continue;
 
 				FfData ff(nullptr, cell);
@@ -393,7 +395,7 @@ struct ClockgatePass : public Pass {
 				if (!it->second.new_net)
 					continue;
 
-				log_debug("Fix up FF %s\n", cell->name);
+				log_debug("Fix up FF %s\n", cell->name.c_str());
 				// Now we start messing with the design
 				ff.has_ce = false;
 				// Construct the clock gate

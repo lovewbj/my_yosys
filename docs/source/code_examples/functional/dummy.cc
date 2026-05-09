@@ -16,7 +16,7 @@ struct FunctionalDummyBackend : public Backend {
 
 		for (auto module : design->selected_modules())
 		{
-			log("Processing module `%s`.\n", module->name);
+			log("Processing module `%s`.\n", module->name.c_str());
 
 			// convert module to FunctionalIR
 			auto ir = Functional::IR::from_module(module);
