@@ -86,3 +86,14 @@ __pycache__
 /qtcreator.creator
 /qtcreator.creator.user
 /compile_commands.json
+.vs/
+*.ipch
+*.VC.db
+
+techlibs/pango.zip
+techlibs/pango/demo/uart/111.v
+techlibs/pango/demo/uart/design_merged.v
+techlibs/pango/yosys-abc
+techlibs/pango/demo/uart/design_207.v
+techlibs/pango/demo/uart/demo_after_syn.v
+techlibs/pango/demo/uart/design_201.v
